@@ -2176,7 +2176,7 @@ $('sec-save').addEventListener('click',async()=>{const oc={ver:3,gerencia:[],ven
 const NTFY_SUG='petroflex-crm-0w78mygfiq';
 const temaNuevo=()=>'petroflex-crm-'+Array.from(crypto.getRandomValues(new Uint8Array(10)),(b)=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');
 function renderNtfy(){const n=S.ntfy||{};if(document.activeElement!==$('nt-tema'))$('nt-tema').value=n.tema||NTFY_SUG;$('nt-on').checked=!!n.on;}
-function enviarNtfy(tema,title,message,tags){return fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:tema,title,message,tags,click:location.origin+location.pathname})});}
+function enviarNtfy(tema,title,message,tags){const q=new URLSearchParams({title,tags:(tags||[]).join(','),click:location.origin+location.pathname});return fetch('https://ntfy.sh/'+encodeURIComponent(tema)+'?'+q.toString(),{method:'POST',body:message});}
 // se envía en segundo plano: si falla, la gestión ya quedó guardada y nada más se ve afectado
 function avisoNtfy(x){const n=S.ntfy;if(!n||!n.on||!n.tema)return;
   const msg=[x.cli+' ('+x.cod+')',x.tipo+' · '+x.resultado,...(x.nota?['Nota: '+x.nota]:[]),...(x.prox?['Próximo contacto: '+fdate(x.prox)]:[]),'Fecha gestión: '+fdate(x.fecha)+' · registró '+(x.autorNom||'—')].join('\n');
