@@ -306,6 +306,8 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font
       <div class="f"><span>Medida</span><div class="seg" id="f-met" role="group" aria-label="Medida"><button type="button" data-v="facturas">N° facturas</button><button type="button" data-v="neto">Neto $</button></div></div>
       <label class="f" id="w-estado"><span>Estado cliente</span><select class="sel" id="f-estado"><option>Todos</option><option>Activo</option><option>Inactivo</option><option>No en cartera</option></select></label>
       <label class="f" id="w-cond"><span>Condición de pago</span><select class="sel" id="f-cond"></select></label>
+      <label class="f" id="w-reg"><span>Región</span><select class="sel" id="f-reg"></select></label>
+      <label class="f" id="w-com"><span>Comuna</span><select class="sel" id="f-com"></select></label>
       <button class="link" type="button" id="f-reset">Restablecer</button>
     </div>
 
@@ -771,7 +773,7 @@ function socio_(v){return v==null?'':String(v).replace(/_x000D_/gi,' ').replace(
 function idx_(h,names){for(const n of names){const i=h.findIndex(x=>String(x==null?'':x).trim().toLowerCase()===n.toLowerCase());if(i>=0)return i;}return -1;}
 // Lector de .xlsx por partes: descomprime y recorre la hoja en trozos, sin armar un único texto gigante.
 const KEEP_=['pcdesc','grupo','peso total','tipo_docto','estado_docto','folio_docto','fecha_docto','año','ano','mes','dia','día','vendedor','cod_cliente','rut_cliente','cliente','neto','cod_producto','producto','un_medida','socio','cantidad','nota_venta','nota venta','notaventa','oc_nvta','oc nvta',
-  'venDes','codaux','nomaux','rutaux','actaux','bloqueado','catdes','cvedes','numero_nventa','fecha_emis','nvestado','estado'].map((x)=>x.toLowerCase());
+  'venDes','codaux','nomaux','rutaux','actaux','bloqueado','catdes','cvedes','comaux','region','paiaux','numero_nventa','fecha_emis','nvestado','estado'].map((x)=>x.toLowerCase());
 function xmlTxt_(s){return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi,(m,e)=>{e=e.toLowerCase();if(e==='amp')return'&';if(e==='lt')return'<';if(e==='gt')return'>';if(e==='quot')return'"';if(e==='apos')return"'";
   return String.fromCodePoint(e[1]==='x'?parseInt(e.slice(2),16):parseInt(e.slice(1),10));}).replace(/_x000D_/g,'\r');}
 function colIdx_(ref){let n=0;for(let i=0;i<ref.length;i++){const c=ref.charCodeAt(i);if(c<65||c>90)break;n=n*26+(c-64);}return n-1;}
@@ -846,11 +848,11 @@ function nv_(XLSX,rows){
   return {tipo:'nv',rows:[...acc.entries()].map(([k,n])=>{const [f,v]=k.split('\u0001');return [f,v,n];}),cl:[...cl.entries()].map(([k,n])=>{const x=k.split('\u0001');return [x[0],x[1],x[2],n];}),desde,hasta,total:vistos.size,anuladas:anul.size};
 }
 function cartera_(rows){
-  const h=rows[0];const I={v:idx_(h,['VENDEDOR','VenDes']),cod:idx_(h,['CodAux']),nom:idx_(h,['NomAux']),rut:idx_(h,['RutAux']),act:idx_(h,['ActAux']),bl:idx_(h,['Bloqueado']),cat:idx_(h,['CatDes']),cve:idx_(h,['CveDes'])};
+  const h=rows[0];const I={v:idx_(h,['VENDEDOR','VenDes']),cod:idx_(h,['CodAux']),nom:idx_(h,['NomAux']),rut:idx_(h,['RutAux']),act:idx_(h,['ActAux']),bl:idx_(h,['Bloqueado']),cat:idx_(h,['CatDes']),cve:idx_(h,['CveDes']),com:idx_(h,['ComAux']),reg:idx_(h,['Region']),pai:idx_(h,['PaiAux'])};
   const falta=['v','cod','nom'].filter(k=>I[k]<0).map(k=>({v:'VENDEDOR',cod:'CodAux',nom:'NomAux'})[k]);
   if(falta.length)throw new Error('Al archivo de cartera le faltan columnas: '+falta.join(', '));
   const g=(r,k)=>I[k]<0?'':s_(r[I[k]]);const out=[];
-  for(let i=1;i<rows.length;i++){const r=rows[i];const cod=code_(r[I.cod]);if(!cod)continue;out.push([g(r,'v'),cod,g(r,'nom'),g(r,'rut'),g(r,'act'),g(r,'bl'),g(r,'cat'),g(r,'cve')]);}
+  for(let i=1;i<rows.length;i++){const r=rows[i];const cod=code_(r[I.cod]);if(!cod)continue;out.push([g(r,'v'),cod,g(r,'nom'),g(r,'rut'),g(r,'act'),g(r,'bl'),g(r,'cat'),g(r,'cve'),g(r,'com'),g(r,'reg'),g(r,'pai')]);}
   if(!out.length)throw new Error('El archivo de cartera no trae clientes.');
   return {tipo:'cartera',rows:out};
 }
@@ -940,7 +942,19 @@ const findUser=(u)=>USERS.find((x)=>x.u===String(u).trim().toLowerCase());
 const errAuth=(e)=>{const c=e&&e.code||'';return c.includes('invalid-credential')||c.includes('wrong-password')||c.includes('user-not-found')||c.includes('invalid-email')?'Usuario o clave incorrectos.':c.includes('too-many-requests')?'Demasiados intentos. Espera unos minutos e intenta de nuevo.':c.includes('network')?'Sin conexión. Revisa tu internet.':c.includes('email-already-in-use')?'Ese usuario ya existe en Firebase.':c.includes('weak-password')?'La clave debe tener al menos 6 caracteres.':c.includes('permission-denied')?'No tienes permiso para esta acción.':(e&&e.message)||'Ocurrió un error.';};
 
 /* ---------- estado ---------- */
-const DEF={grupo:TODOS,anio:null,met:'facturas',estado:'Todos',cond:'Todas',vista:'todos',rel:'todas',q:''};
+const DEF={grupo:TODOS,anio:null,met:'facturas',estado:'Todos',cond:'Todas',reg:'Todas',com:'Todas',vista:'todos',rel:'todas',q:''};
+/* comuna y región del cliente (códigos del archivo de clientes: ComAux, Region, PaiAux) */
+const COMUNAS={"09207":"LUMACO","08106":"LOTA","09108":"LAUTARO","04302":"COMBARBALA","13202":"PIRQUE","05104":"JUAN FERNANDEZ","12102":"LAGUNA BLANCA","08416":"SAN CARLOS","11102":"LAGO VERDE","09201":"ANGOL","10401":"CHAITEN","13126":"QUINTA NORMAL","03101":"COPIAPO","10102":"CALBUCO","06108":"MACHALI","03202":"DIEGO DE ALMAGRO","07104":"EMPEDRADO","09211":"VICTORIA","07408":"YERBAS BUENAS","10302":"PUERTO OCTAY","04305":"RIO HURTADO","13130":"SAN MIGUEL","07106":"PELARCO","06103":"COINCO","12303":"TIMAUKEL","01107":"ALTO HOSPICIO","09110":"MELIPEUCO","13504":"MARIA PINTO","13404":"PAINE","13106":"ESTACION CENTRAL","14103":"LANCO","13125":"QUILICURA","09117":"TEODORO SCHMIDT","06301":"SAN FERNANDO","13301":"COLINA","10203":"CHONCHI","10201":"CASTRO","12201":"CABO DE HORNOS","09105":"FREIRE","09202":"COLLIPULLI","08204":"CONTULMO","08409":"ÑIQUÉN","06110":"MOSTAZAL","13129":"SAN JOAQUIN","13105":"EL BOSQUE","13102":"CERRILLOS","08102":"CORONEL","08304":"LAJA","09208":"PUREN","09209":"RENAICO","08417":"SAN FABIAN","08112":"HUALPEN","06113":"PICHIDEGUA","08411":"PINTO","07309":"VICHUQUEN","07202":"CHANCO","08107":"PENCO","04105":"PAIGUANO","08301":"LOS ANGELES","13115":"LO BARNECHEA","10301":"OSORNO","10403":"HUALAIHUE","01403":"COLCHANE","15201":"PUTRE","14201":"LA UNION","05402":"CABILDO","10109":"PUERTO VARAS","12401":"NATALES","14106":"MARIQUINA","10402":"FUTALEUFU","04104":"LA HIGUERA","09109":"LONCOCHE","08201":"LEBU","07308":"TENO","06115":"RENGO","10108":"MAULLIN","13601":"TALAGANTE","11401":"CHILE CHICO","03304":"HUASCO","08104":"FLORIDA","07103":"CUREPTO","09101":"TEMUCO","13602":"EL MONTE","13132":"VITACURA","02102":"MEJILLONES","07406":"SAN JAVIER","13124":"PUDAHUEL","10209":"QUEMCHI","13503":"CURACAVI","01404":"HUARA","13107":"HUECHURABA","08110":"TALCAHUANO","13403":"CALERA DE TANGO","05601":"SAN ANTONIO","13502":"ALHUE","08407":"EL CARMEN","07105":"MAULE","06309":"PUMANQUE","05703":"LLAILLAY","09104":"CURARREHUE","07201":"CAUQUENES","07401":"LINARES","05804":"VILLA ALEMANA","07402":"COLBUN","07405":"RETIRO","13118":"MACUL","10303":"PURRANQUE","06306":"PALMILLA","05109":"VIÑA DEL MAR","08415":"RANQUIL","04301":"OVALLE","08401":"CHILLAN","06304":"LOLOL","10404":"PALENA","07101":"TALCA","12402":"TORRES DEL PAINE","04103":"ANDACOLLO","09113":"PERQUENCO","02301":"TOCOPILLA","13111":"LA GRANJA","07303":"LICANTEN","08308":"QUILACO","15202":"GENERAL LAGOS","13110":"LA FLORIDA","06302":"CHEPICA","11203":"GUAITECAS","05201":"ISLA DE PASCUA","06308":"PLACILLA","12104":"SAN GREGORIO","12301":"PORVENIR","13117":"LO PRADO","06310":"SANTA CRUZ","08421":"YUNGAY","09118":"TOLTEN","06201":"PICHILEMU","08403":"COBQUECURA","10208":"QUELLON","11402":"RIO IBANEZ","10307":"SAN PABLO","09120":"VILLARRICA","09210":"TRAIGUEN","14108":"PANGUIPULLI","03301":"VALLENAR","14104":"LOS LAGOS","13123":"PROVIDENCIA","06206":"PAREDONES","09204":"ERCILLA","06112":"PEUMO","08111":"TOME","05702":"CATEMU","12302":"PRIMAVERA","06105":"DOÑIHUE","13505":"SAN PEDRO","11303":"TORTEL","09121":"CHOLCHOL","05103":"CONCON","03302":"ALTO DEL CARMEN","02103":"SIERRA GORDA","02104":"TALTAL","07404":"PARRAL","08408":"NINHUE","08406":"CHILLAN VIEJO","06305":"NANCAGUA","08302":"ANTUCO","13131":"SAN RAMON","05503":"HIJUELAS","08412":"PORTEZUELO","05304":"SAN ESTEBAN","11201":"AYSÉN","08309":"QUILLECO","08307":"NEGRETE","07102":"CONSTITUCION","04202":"CANELA","01101":"IQUIQUE","08314":"ALTO BIOBIO","07307":"SAGRADA FAMILIA","05606":"SANTO DOMINGO","13302":"LAMPA","09116":"SAAVEDRA","13103":"CERRO NAVIA","10103":"COCHAMO","07109":"SAN CLEMENTE","05704":"PANQUEHUE","04203":"LOS VILOS","09102":"CARAHUE","06303":"CHIMBARONGO","05604":"EL QUISCO","13104":"CONCHALI","08414":"QUIRIHUE","10210":"QUINCHAO","06205":"NAVIDAD","08402":"BULNES","14202":"FUTRONO","09112":"PADRE LAS CASAS","07305":"RAUCO","12202":"ANTARTICA","10306":"SAN JUAN DE LA COSTA","05801":"QUILPUE","13128":"RENCA","11202":"CISNES","08312":"TUCAPEL","02302":"MARIA ELENA","04101":"LA SERENA","08205":"CURANILAHUE","09107":"GORBEA","11302":"O'HIGGINS","05404":"PETORCA","13101":"SANTIAGO","07407":"VILLA ALEGRE","11101":"COYHAIQUE","05502":"CALERA","05302":"CALLE LARGA","06203":"LITUECHE","05303":"RINCONADA","07107":"PENCAHUE","09206":"LOS SAUCES","06102":"CODEGUA","06111":"OLIVAR","10305":"RIO NEGRO","07301":"CURICO","13127":"RECOLETA","08305":"MULCHEN","13501":"MELIPILLA","05602":"ALGARROBO","09115":"PUCON","06307":"PERALILLO","10104":"FRESIA","13402":"BUIN","03103":"TIERRA AMARILLA","10101":"PUERTO MONTT","10207":"QUEILEN","10105":"FRUTILLAR","14105":"MAFIL","10204":"CURACO DE VELEZ","10205":"DALCAHUE","08410":"PEMUCO","07203":"PELLUHUE","14203":"LAGO RANCO","13604":"PADRE HURTADO","15101":"ARICA","13603":"ISLA DE MAIPO","14107":"PAILLACO","13112":"LA PINTANA","07403":"LONGAVI","07304":"MOLINA","01402":"CAMIÑA","08105":"HUALQUI","10202":"ANCUD","14101":"VALDIVIA","03201":"CHAÑARAL","09205":"LONQUIMAY","08418":"SAN IGNACIO","07306":"ROMERAL","08419":"SAN NICOLAS","06104":"COLTAUCO","05101":"VALPARAISO","08405":"COIHUECO","04102":"COQUIMBO","11301":"COCHRANE","08206":"LOS ALAMOS","06114":"QUINTA DE TILCOCO","08103":"CHIGUAYANTE","08313":"YUMBEL","05401":"LA LIGUA","05506":"NOGALES","08311":"SANTA BARBARA","13122":"PEÑALOLÉN","05603":"CARTAGENA","13113":"LA REINA","08303":"CABRERO","03303":"FREIRINA","08109":"SANTA JUANA","12103":"RIO VERDE","03102":"CALDERA","02201":"CALAMA","08203":"CAÑETE","01405":"PICA","05605":"EL TABO","13401":"SAN BERNARDO","13108":"INDEPENDENCIA","13114":"LAS CONDES","14204":"RIO BUENO","13605":"PEÑAFLOR","06101":"RANCAGUA","05803":"OLMUE","13201":"PUENTE ALTO","08108":"SAN PEDRO DE LA PAZ","02202":"OLLAGUE","13109":"LA CISTERNA","05701":"SAN FELIPE","13119":"MAIPU","12101":"PUNTA ARENAS","05403":"PAPUDO","13116":"LO ESPEJO","08202":"ARAUCO","04304":"PUNITAQUI","08207":"TIRUA","05501":"QUILLOTA","10304":"PUYEHUE","05107":"QUINTERO","09114":"PITRUFQUEN","06109":"MALLOA","05102":"CASABLANCA","06106":"GRANEROS","10106":"LOS MUERMOS","14102":"CORRAL","01401":"POZO ALMONTE","06202":"LA ESTRELLA","09111":"NUEVA IMPERIAL","07302":"HUALAÑÉ","06116":"REQUINOA","04201":"ILLAPEL","05706":"SANTA MARIA","09203":"CURACAUTIN","05405":"ZAPALLAR","05705":"PUTAENDO","06204":"MARCHIHUE","10107":"LLANQUIHUE","02203":"SAN PEDRO DE ATACAMA","02101":"ANTOFAGASTA","10206":"PUQUELDON","08420":"TREGUACO","05504":"LA CRUZ","13120":"ÑUÑOA","06117":"SAN VICENTE","15102":"CAMARONES","13203":"SAN JOSE DE MAIPO","04204":"SALAMANCA","06107":"LAS CABRAS","08413":"QUILLON","05301":"LOS ANDES","04106":"VICUNA","05802":"LIMACHE","13303":"TILTIL","13121":"PEDRO AGUIRRE CERDA","04303":"MONTE PATRIA","08306":"NACIMIENTO","05105":"PUCHUNCAVI","09106":"GALVARINO","08101":"CONCEPCION","08310":"SAN ROSENDO","07110":"SAN RAFAEL","07108":"RIO CLARO","08404":"COELEMU","09103":"CUNCO","09119":"VILCUN","01102":"CAMIÑA","01104":"HUARA","01105":"PICA","01106":"POZO ALMONTE","01201":"ARICA","05106":"QUILPUÉ","05108":"VILLA ALEMANA","05505":"LIMACHE","05507":"OLMUÉ","10501":"VALDIVIA","10502":"CORRAL","10503":"FUTRONO","10504":"LA UNIÓN","10505":"LAGO RANCO","10506":"LANCO","10507":"LOS LAGOS","10508":"MÁFIL","10509":"MARIQUINA","10510":"PAILLACO","10511":"PANGUIPULLI","10512":"RÍO BUENO"};
+const REGIONES={1:'Tarapacá',2:'Antofagasta',3:'Atacama',4:'Coquimbo',5:'Valparaíso',6:"O'Higgins",7:'Maule',8:'Biobío',9:'Araucanía',10:'Los Lagos',11:'Aysén',12:'Magallanes',13:'Metropolitana',14:'Los Ríos',15:'Arica y Parinacota',16:'Ñuble'};
+const REG_ORD=[15,1,2,3,4,5,13,6,7,16,8,9,14,10,11,12];
+function ubicacion(com,reg,pai){
+  com=String(com||'').trim();if(/^\d{4}$/.test(com))com='0'+com;pai=String(pai||'').trim().toUpperCase();
+  const ext=pai&&pai!=='CL'&&pai!=='CH';let rn=parseInt(reg,10);
+  if(!(rn>=1&&rn<=16)&&!ext&&/^\d{5}$/.test(com)){const x=parseInt(com.slice(0,2),10);if(x>=1&&x<=16)rn=x;}
+  const region=ext?'Extranjero':REGIONES[rn]||'Sin región';
+  const comuna=COMUNAS[com]||(com?(ext?com.toUpperCase():'Otra ('+com+')'):'Sin comuna');
+  return{comuna,region};
+}
 const S={user:null,raw:null,M:null,ver:null,f:{...DEF},sort:null,tab:'resumen',unsub:null};
 
 /* ---------- utilidades UI ---------- */
@@ -955,8 +969,8 @@ const el=(tag,props,...kids)=>{const e=document.createElement(tag);if(props)for(
 function combinar(CA,VE){
   const cart=CA.rows,vent=VE.rows,alta=CA.alta||{};
   const clients=new Map(),rut2cod=new Map();
-  for(const [vend,cod,nom,rut,act,bloq,cat,cve] of cart){if(!cod)continue;let c=clients.get(cod);
-    if(!c){c={cod,nom:nom||cod,rut:rut||'',estado:act==='S'?'Activo':'Inactivo',bloq:bloq==='S',cat,cond:cve||'Sin condición',cv:[],alta:alta[cod]||''};clients.set(cod,c);}
+  for(const [vend,cod,nom,rut,act,bloq,cat,cve,com,reg,pai] of cart){if(!cod)continue;let c=clients.get(cod);
+    if(!c){const u=ubicacion(com,reg,pai);c={cod,nom:nom||cod,rut:rut||'',estado:act==='S'?'Activo':'Inactivo',bloq:bloq==='S',cat,cond:cve||'Sin condición',com:u.comuna,reg:u.region,cv:[],alta:alta[cod]||''};clients.set(cod,c);}
     const v=vend||'SIN VENDEDOR';if(v!=='__OTRO__'&&!c.cv.includes(v))c.cv.push(v);if(rut)rut2cod.set(rut,cod);}
   const res=(cod,rut)=>clients.has(cod)?cod:(rut2cod.get(rut)||cod);
   let mn='9999-99',mx='';for(const r of vent){if(r[4]<mn)mn=r[4];if(r[4]>mx)mx=r[4];}
@@ -965,7 +979,7 @@ function combinar(CA,VE){
   const mi=new Map(months.map((m,i)=>[m,i])),N=months.length,pairs=new Map();
   const pair=(v,c)=>{const k=v+'|'+c.cod;let p=pairs.get(k);if(!p){p={key:k,v,c,f:new Float64Array(N),n:new Float64Array(N)};pairs.set(k,p);}return p;};
   for(const [vend,cod,rut,cli,ym,n,neto] of vent){const k=res(cod,rut);let c=clients.get(k);
-    if(!c){c={cod:k,nom:cli||k,estado:'No en cartera',bloq:false,cat:'',cond:'Sin condición',cv:[],alta:''};clients.set(k,c);}
+    if(!c){c={cod:k,nom:cli||k,estado:'No en cartera',bloq:false,cat:'',cond:'Sin condición',com:'Sin comuna',reg:'Sin región',cv:[],alta:''};clients.set(k,c);}
     const p=pair(vend||'SIN VENDEDOR',c);const i=mi.get(ym);p.f[i]+=n;p.n[i]+=neto;}
   for(const c of clients.values())for(const v of c.cv)pair(v,c);
   const years=[...new Set(months.map((m)=>m.slice(0,4)))];
@@ -1184,7 +1198,7 @@ function mostrarTab(t){if(!S.user)return;if(t==='maestro'&&S.user.rol!=='admin')
   for(const k of ['resumen','cobertura','metas','clientes','retail','vpc','csv','riesgo','comp','gest','est','nov','nv','maestro'])$('p-'+k).hidden=t!==k;$('filters').hidden=!['resumen','cobertura','clientes','retail'].includes(t)||(t==='retail'&&retSub()==='comp');
   $('sec-title').textContent=(TUT[t]||{}).sec||'';
   if(['metas','cobertura','resumen'].includes(t)&&Date.now()-(S.metasTs||0)>60000){S.metasTs=Date.now();cargarMetas().then(()=>{if(S.tab===t)render();});}
-  $('w-grupo').hidden=t==='cobertura'||t==='retail';$('w-estado').hidden=t==='retail';$('w-cond').hidden=t==='retail';
+  $('w-grupo').hidden=t==='cobertura'||t==='retail';$('w-estado').hidden=t==='retail';$('w-cond').hidden=t==='retail';$('w-reg').hidden=t==='retail';$('w-com').hidden=t==='retail';
   render();}
 
 /* ---------- filtros ---------- */
@@ -1192,6 +1206,8 @@ const setF=(o)=>{Object.assign(S.f,o);render();};
 $('f-grupo').addEventListener('change',(e)=>setF({grupo:e.target.value}));
 $('f-estado').addEventListener('change',(e)=>setF({estado:e.target.value}));
 $('f-cond').addEventListener('change',(e)=>setF({cond:e.target.value}));
+$('f-reg').addEventListener('change',(e)=>setF({reg:e.target.value,com:'Todas'}));
+$('f-com').addEventListener('change',(e)=>setF({com:e.target.value}));
 $('f-vista').addEventListener('change',(e)=>setF({vista:e.target.value}));
 $('f-rel').addEventListener('change',(e)=>setF({rel:e.target.value}));
 let qT;$('f-q').addEventListener('input',(e)=>{clearTimeout(qT);qT=setTimeout(()=>setF({q:e.target.value}),150);});
@@ -1203,7 +1219,7 @@ $('t-head').addEventListener('click',(e)=>{const th=e.target.closest('th[data-f]
   S.sort=S.sort&&S.sort.f===f?{f,dir:S.sort.dir==='asc'?'desc':'asc'}:{f,dir:th.classList.contains('l')?'asc':'desc'};render();});
 
 const alcance=()=>esV(S.user.rol)?new Set(S.user.vend||[]):null;
-function base(){const sc=alcance(),f=S.f;return S.M.pairs.filter((p)=>(!sc||sc.has(p.v))&&(f.estado==='Todos'||p.c.estado===f.estado)&&(f.cond==='Todas'||p.c.cond===f.cond));}
+function base(){const sc=alcance(),f=S.f;return S.M.pairs.filter((p)=>(!sc||sc.has(p.v))&&(f.estado==='Todos'||p.c.estado===f.estado)&&(f.cond==='Todas'||p.c.cond===f.cond)&&(f.reg==='Todas'||p.c.reg===f.reg)&&(f.com==='Todas'||p.c.com===f.com));}
 function stats(pairs,y){const cli=new Set(),con=new Set();let fa=0,ne=0;for(const p of pairs){if(p.inc){cli.add(p.c.cod);if(p.fy[y]>0)con.add(p.c.cod);}fa+=p.fy[y];ne+=p.ny[y];}return{cli:cli.size,con:con.size,sin:cli.size-con.size,cob:cli.size?con.size/cli.size:0,fa,ne};}
 
 /* ---------- render ---------- */
@@ -1244,6 +1260,11 @@ function render(){
   const conds=[...cnt.entries()].sort((a,b)=>b[1]-a[1]);
   if(f.cond!=='Todas'&&!cnt.has(f.cond))f.cond='Todas';
   $('f-cond').replaceChildren(new Option('Todas','Todas'),...conds.map(([k,n])=>new Option(k+' ('+nf.format(n)+')',k)));$('f-cond').value=f.cond;
+  {const cr=new Map(),cc=new Map(),vis=new Set();for(const p of M.pairs)if(p.inc&&(!sc||sc.has(p.v))&&!vis.has(p.c)){vis.add(p.c);cr.set(p.c.reg,(cr.get(p.c.reg)||0)+1);if(f.reg==='Todas'||p.c.reg===f.reg)cc.set(p.c.com,(cc.get(p.c.com)||0)+1);}
+   const ord=(r)=>{const i=REG_ORD.findIndex((n)=>REGIONES[n]===r);return i<0?99:i;};
+   if(f.reg!=='Todas'&&!cr.has(f.reg))f.reg='Todas';if(f.com!=='Todas'&&!cc.has(f.com))f.com='Todas';
+   $('f-reg').replaceChildren(new Option('Todas','Todas'),...[...cr.entries()].sort((a,b)=>ord(a[0])-ord(b[0])||a[0].localeCompare(b[0],'es')).map(([k,n])=>new Option(k+' ('+nf.format(n)+')',k)));$('f-reg').value=f.reg;
+   $('f-com').replaceChildren(new Option('Todas','Todas'),...[...cc.entries()].sort((a,b)=>a[0].localeCompare(b[0],'es')).map(([k,n])=>new Option(k+' ('+nf.format(n)+')',k)));$('f-com').value=f.com;}
 
   const ultimoMes=(()=>{let u='';for(const p of M.pairs)if(p.ult>u)u=p.ult;return u;})();
   const parcial=ultimoMes.startsWith(anio)&&!ultimoMes.endsWith('-12');
@@ -1256,7 +1277,7 @@ function render(){
     $('k-cli').textContent=nf.format(st.cli);$('k-con').textContent=nf.format(st.con);$('k-sin').textContent=nf.format(st.sin);
     $('k-cob').textContent=pf.format(st.cob);$('k-fac').textContent=nf.format(st.fa);$('k-neto').textContent=mm(st.ne);
     $('k-scope').textContent=nomG.toLowerCase()===nomG?nomG:nomG.toLowerCase();
-    if(f.estado!=='Todos')$('k-scope').textContent+=' · '+f.estado.toLowerCase();if(f.cond!=='Todas')$('k-scope').textContent+=' · '+f.cond;
+    if(f.estado!=='Todos')$('k-scope').textContent+=' · '+f.estado.toLowerCase();if(f.cond!=='Todas')$('k-scope').textContent+=' · '+f.cond;if(f.reg!=='Todas')$('k-scope').textContent+=' · '+f.reg;if(f.com!=='Todas')$('k-scope').textContent+=' · '+f.com;
     $('l-con').textContent='Con facturas en '+anio;$('l-sin').textContent='Sin facturas en '+anio;$('l-fac').textContent='Facturas '+etA;$('l-neto').textContent='Neto '+etA;
     if(tienePrevios(M,anio)){const per=new Set();for(const p of G)if(p.inc&&perdido(p.c,anio))per.add(p.c.cod);$('k-per').textContent=nf.format(per.size);$('k-per-n').textContent='compraron en '+(+anio-2)+' y '+(+anio-1)+', nada en '+anio;}
     else{$('k-per').textContent='—';$('k-per-n').textContent='sin datos de '+(+anio-2)+' para comparar';}
@@ -1283,14 +1304,14 @@ function render(){
   if(S.tab==='clientes'){
     const pre=met==='neto'?'n':'f';
     const mIdx=M.months.map((m,i)=>[m,i]).filter(([m])=>m.startsWith(anio));
-    const cols=[{k:'cli',h:'Cliente',l:1,cls:'cli stk stk1'},{k:'cod',h:'Código',l:1,cls:'hide-sm stk stk2'},{k:'ven',h:'Vendedor',l:1,cls:'hide-sm vend stk stk3 stkl'},{k:'est',h:'Estado',l:1,cls:'hide-sm'},{k:'cond',h:'Condición de pago',l:1,cls:'hide-sm'},{k:'rel',h:'Relación',l:1,cls:'hide-sm'},
+    const cols=[{k:'cli',h:'Cliente',l:1,cls:'cli stk stk1'},{k:'cod',h:'Código',l:1,cls:'hide-sm stk stk2'},{k:'ven',h:'Vendedor',l:1,cls:'hide-sm vend stk stk3 stkl'},{k:'est',h:'Estado',l:1,cls:'hide-sm'},{k:'cond',h:'Condición de pago',l:1,cls:'hide-sm'},{k:'com',h:'Comuna',l:1,cls:'hide-sm'},{k:'reg',h:'Región',l:1,cls:'hide-sm'},{k:'rel',h:'Relación',l:1,cls:'hide-sm'},
       ...mIdx.map(([m,i])=>({k:'m'+i,h:MES[+m.slice(5)-1],num:1,i})),{k:'tot',h:'Total '+anio,num:1,tot:1},{k:'ult',h:'Última factura'},...(puedeDescargar()?[{k:'pr',h:'Productos',nos:1}]:[])];
     const q=norm(f.q),prev=tienePrevios(M,anio);
     $('o-perdidos').textContent=prev?'Dejaron de comprar (compraron en '+(+anio-2)+' y '+(+anio-1)+', nada en '+anio+')':'Dejaron de comprar (sin datos de '+(+anio-2)+')';
     $('o-nuevos').textContent='Clientes nuevos de '+anio;
     const vistaOk=(p)=>f.vista==='todos'?true:f.vista==='sin'?!(p.fy[anio]>0):f.vista==='con'?p.fy[anio]>0:f.vista==='perdidos'?prev&&perdido(p.c,anio):f.vista==='nuevos'?p.inc&&p.c.alta.startsWith(anio):true;
     let rows=G.filter((p)=>(f.rel==='todas'||(f.rel==='Cartera actual'?p.inc:!p.inc))&&vistaOk(p)&&(!q||norm(p.c.nom).includes(q)||p.c.cod.includes(q)));
-    const val=(p,c)=>c.k==='cli'?p.c.nom:c.k==='cod'?p.c.cod:c.k==='ven'?p.v:c.k==='est'?p.c.estado:c.k==='cond'?p.c.cond:c.k==='rel'?(p.inc?'Cartera actual':'Ex cartera'):c.k==='tot'?(pre==='n'?p.ny[anio]:p.fy[anio]):c.k==='ult'?p.ult:(pre==='n'?p.n[c.i]:p.f[c.i]);
+    const val=(p,c)=>c.k==='cli'?p.c.nom:c.k==='cod'?p.c.cod:c.k==='ven'?p.v:c.k==='est'?p.c.estado:c.k==='cond'?p.c.cond:c.k==='com'?(p.c.com||'Sin comuna'):c.k==='reg'?(p.c.reg||'Sin región'):c.k==='rel'?(p.inc?'Cartera actual':'Ex cartera'):c.k==='tot'?(pre==='n'?p.ny[anio]:p.fy[anio]):c.k==='ult'?p.ult:(pre==='n'?p.n[c.i]:p.f[c.i]);
     const sc2=S.sort&&cols.find((c)=>c.k===S.sort.f)?S.sort:{f:'tot',dir:'desc'};const sc=cols.find((c)=>c.k===sc2.f);
     rows.sort((a,b)=>{const A=val(a,sc),Bv=val(b,sc);const c=typeof A==='number'?A-Bv:String(A).localeCompare(String(Bv),'es');return(sc2.dir==='asc'?c:-c)||a.c.nom.localeCompare(b.c.nom,'es');});
     S.lastRows={rows,cols,val,anio,pre};
@@ -1325,7 +1346,7 @@ function render(){
     filas.sort((a,b)=>{const A=a[sk.f],Bv=b[sk.f];const c=typeof A==='number'?A-Bv:String(A).localeCompare(String(Bv),'es');return sk.dir==='asc'?c:-c;});
     const fmtC=(k,v)=>k==='v'?v:v==null?'—':(k==='cob'||k==='mcob'||k==='acob'||k==='anet')?pf.format(v):(k==='ne'||k==='mnet')?'$'+nf.format(Math.round(v)):nf.format(v);
     $('cob-title').textContent='Cobertura por vendedor · '+etA;
-    $('cob-note').textContent='Clientes de la cartera de cada vendedor'+(f.estado!=='Todos'?' · '+f.estado.toLowerCase():'')+(f.cond!=='Todas'?' · '+f.cond:'')+'. Toca un encabezado para ordenar.';
+    $('cob-note').textContent='Clientes de la cartera de cada vendedor'+(f.estado!=='Todos'?' · '+f.estado.toLowerCase():'')+(f.cond!=='Todas'?' · '+f.cond:'')+(f.reg!=='Todas'?' · '+f.reg:'')+(f.com!=='Todas'?' · '+f.com:'')+'. Toca un encabezado para ordenar.';
     $('cob-head').replaceChildren(...COLS.map(([k,h,l])=>{const th=el('th',{scope:'col',text:h});th.dataset.f=k;if(l)th.classList.add('l');if(k===sk.f)th.setAttribute('aria-sort',sk.dir==='asc'?'ascending':'descending');return th;}));
     const celC=(k,r,l)=>{const td=el('td',{text:fmtC(k,r[k])});if(l)td.className='l';if((k==='sin'||k==='nun')&&r[k]>0)td.classList.add('z');if(k==='cob')td.style.fontWeight='600';if((k==='acob'||k==='anet')&&r[k]!=null)td.prepend(semaforo(r[k]));return td;};
     $('cob-body').replaceChildren(...filas.map((r)=>el('tr',null,...COLS.map(([k,,l])=>celC(k,r,l)))));
@@ -1628,9 +1649,9 @@ function renderCSV(){
     if(f.tipo==='antes'&&!u)return false;if(f.tipo==='nunca'&&u)return false;
     if(f.ven!=='Todos'&&!c.cv.includes(f.ven))return false;if(f.est!=='Todos'&&c.estado!==f.est)return false;
     if(q&&!norm(c.nom).includes(q)&&!String(c.cod).includes(q)&&!norm(c.rut).includes(q))return false;return true;})
-    .map((c)=>{const u=c.ud||'';const um=!u&&c.um?c.um:'';const ref=u||(um?um+'-15':'');return{cod:c.cod,rut:c.rut,nom:c.nom,ven:(sc?c.cv.filter((v)=>sc.has(v)):c.cv).join(', '),est:c.estado,cond:c.cond,u,um,
+    .map((c)=>{const u=c.ud||'';const um=!u&&c.um?c.um:'';const ref=u||(um?um+'-15':'');return{cod:c.cod,rut:c.rut,nom:c.nom,ven:(sc?c.cv.filter((v)=>sc.has(v)):c.cv).join(', '),est:c.estado,cond:c.cond,com:c.com||'Sin comuna',reg:c.reg||'Sin región',u,um,
       dias:ref?Math.round((corteMs-Date.parse(ref+'T00:00:00Z'))/864e5):null};});
-  const cols=[{k:'cod',h:'Código cliente',l:1,cls:'stk stk1'},{k:'rut',h:'RUT',l:1},{k:'nom',h:'Cliente',l:1,cls:'cli'},{k:'ven',h:'Vendedor',l:1,cls:'vend'},{k:'est',h:'Estado',l:1},{k:'cond',h:'Condición de pago',l:1,cls:'hide-sm'},{k:'u',h:'Última venta',l:0},{k:'dias',h:'Días sin venta',num:1}];
+  const cols=[{k:'cod',h:'Código cliente',l:1,cls:'stk stk1'},{k:'rut',h:'RUT',l:1},{k:'nom',h:'Cliente',l:1,cls:'cli'},{k:'ven',h:'Vendedor',l:1,cls:'vend'},{k:'est',h:'Estado',l:1},{k:'cond',h:'Condición de pago',l:1,cls:'hide-sm'},{k:'com',h:'Comuna',l:1,cls:'hide-sm'},{k:'reg',h:'Región',l:1,cls:'hide-sm'},{k:'u',h:'Última venta',l:0},{k:'dias',h:'Días sin venta',num:1}];
   const val=(r,c)=>c.k==='u'?(r.u||(r.um?r.um+'-00':'')):c.k==='dias'?(r.dias==null?1e9:r.dias):r[c.k];
   const ss=S.ssort&&cols.some((c)=>c.k===S.ssort.f)?S.ssort:{f:'dias',dir:'asc'};const scol=cols.find((c)=>c.k===ss.f);
   rows.sort((a,b)=>{const A=val(a,scol),B=val(b,scol);const c=typeof A==='number'?A-B:String(A).localeCompare(String(B),'es');return (ss.dir==='asc'?c:-c)||a.nom.localeCompare(b.nom,'es');});
@@ -1648,8 +1669,8 @@ function renderCSV(){
   $('csv-body').replaceChildren(fr);
 }
 $('csv-export').addEventListener('click',()=>{if(sinXLSX()||!S.lastCSV)return;const L=S.lastCSV;
-  const data=L.rows.map((r)=>({'Código cliente':r.cod,'RUT':r.rut,'Cliente':r.nom,'Vendedor':r.ven,'Estado':r.est,'Condición de pago':r.cond,'Última venta':r.u?new Date(+r.u.slice(0,4),+r.u.slice(5,7)-1,+r.u.slice(8,10),12):r.um?r.um+' (mes)':'Sin ventas desde ene-2024','Días sin venta':r.dias}));
-  const ws=XLSX.utils.json_to_sheet(data,{cellDates:true,dateNF:'dd-mm-yyyy'});ws['!cols']=[{wch:13},{wch:13},{wch:45},{wch:28},{wch:9},{wch:20},{wch:24},{wch:13}];
+  const data=L.rows.map((r)=>({'Código cliente':r.cod,'RUT':r.rut,'Cliente':r.nom,'Vendedor':r.ven,'Estado':r.est,'Condición de pago':r.cond,'Comuna':r.com,'Región':r.reg,'Última venta':r.u?new Date(+r.u.slice(0,4),+r.u.slice(5,7)-1,+r.u.slice(8,10),12):r.um?r.um+' (mes)':'Sin ventas desde ene-2024','Días sin venta':r.dias}));
+  const ws=XLSX.utils.json_to_sheet(data,{cellDates:true,dateNF:'dd-mm-yyyy'});ws['!cols']=[{wch:13},{wch:13},{wch:45},{wch:28},{wch:9},{wch:20},{wch:20},{wch:18},{wch:24},{wch:13}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Clientes sin ventas');guardarXLSX(wb,'Clientes_sin_ventas_'+({6:'6_meses',12:'1_ano',24:'2_anos'})[L.f.per]+'.xlsx');toast('Descargados '+nf.format(data.length)+' clientes.');});
 /* ---------- permisos de descarga ---------- */
 function puedeDescargar(){return !!S.user&&!esV(S.user.rol);}
@@ -2056,7 +2077,7 @@ function abrirFicha(cod){
   const cv=sc?c.cv.filter((v)=>sc.has(v)):c.cv;const otrosV=sc?c.cv.filter((v)=>!sc.has(v)).length:0;
   const dato=(k,v)=>el('div',null,el('span',{text:k}),v);
   $('fi-datos').replaceChildren(dato('Vendedor en cartera',(cv.join(', ')||'— no está en tu cartera —')+(otrosV?' (y '+otrosV+' más)':'')),dato('Le han facturado (desde '+M.years[0]+')',fact.join(', ')||'Nadie'),
-    dato('Condición de pago',c.cond||'—'),dato('Categoría de crédito',c.cat||'—'),dato('Última compra',c.ud?fdate(c.ud):c.um?mesTxt(c.um):'Sin compras desde '+M.years[0]),
+    dato('Condición de pago',c.cond||'—'),dato('Comuna',c.com||'Sin comuna'),dato('Región',c.reg||'Sin región'),dato('Categoría de crédito',c.cat||'—'),dato('Última compra',c.ud?fdate(c.ud):c.um?mesTxt(c.um):'Sin compras desde '+M.years[0]),
     dato('Compra normalmente',r&&r.med!=null?freqTxt(r.med)+' (compró en '+r.n+' de los últimos 24 meses)':'Pocos datos para calcularlo'),
     dato('Alerta',r&&r.nivel?(r.nivel==='alto'?'Alto riesgo':'En riesgo')+': lleva '+nf.format(r.dias)+' días sin comprar':'Sin alerta'),...(c.alta?[dato('Cliente nuevo desde',fdate(c.alta))]:[]));
   const k=(t,v,s,cls)=>el('div',{class:'kpi'+(cls?' '+cls:'')},el('span',{text:t}),el('b',{text:v}),el('small',{text:s||''}));
@@ -2134,7 +2155,7 @@ $('gf-save').addEventListener('click',async()=>{const c=S.M.clients.get(S.fichaC
 /* ---------- tutoriales ---------- */
 const TUT={
   resumen:{sec:'Resumen',intro:'La foto general de la cartera: cuántos clientes tienes, cuántos compraron en el año y cuánto se vendió.',pasos:[
-    'Arriba eliges el vendedor, el año y si quieres ver número de facturas o neto en pesos. Los filtros de estado del cliente y condición de pago achican la cartera que se mide.',
+    'Arriba eliges el vendedor, el año y si quieres ver número de facturas o neto en pesos. Los filtros de estado del cliente, condición de pago, región y comuna achican la cartera que se mide. Al elegir una región, el filtro de comuna muestra solo las comunas de esa región.',
     'Las tarjetas muestran: clientes en cartera, cuántos tienen al menos una factura en el año, cuántos no, la cobertura (con facturas ÷ en cartera), los que dejaron de comprar, los clientes en riesgo y, si el administrador cargó metas, el avance contra la meta.',
     'Las tortas de "Avance de cobertura y gestiones" muestran qué parte de la cartera tuvo venta con factura y qué parte tuvo gestiones. Usan el vendedor y el año de arriba; en "Mes" eliges un mes o el acumulado del año. En el acumulado, "Recurrente" es el cliente que compró (o tuvo gestión) en al menos 3 de cada 4 meses, "Ocasional" el que lo hizo menos veces y abajo se ve el promedio mensual.',
     'El gráfico de barras "Cobertura por vendedor" ordena a los vendedores de mayor a menor cobertura. Toca un vendedor para filtrar toda la sección por él.',
