@@ -117,6 +117,18 @@ button,input,select{font:inherit;color:inherit}
 .bar .vl{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .bar .vl b{color:var(--fg)}
 .chart{position:relative;min-height:230px}
+.av-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between}
+.av-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:var(--gap)}
+.av-box{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.av-box h3{font-family:var(--f-display);font-weight:600;font-size:15px;margin:0}
+.av-pie{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.av-pie svg{width:150px;height:150px;flex:none}
+.av-pie path,.av-pie circle{stroke:var(--panel);stroke-width:1.5px;vector-effect:non-scaling-stroke}
+.av-leg{display:flex;flex-direction:column;gap:6px;font-size:13px;min-width:0}
+.av-leg div{display:grid;grid-template-columns:12px auto auto;gap:8px;align-items:center}
+.av-leg i{width:12px;height:12px;border-radius:3px;display:block}
+.av-leg b{font-variant-numeric:tabular-nums}
+.av-leg small{color:var(--muted)}
 .chart svg{display:block}
 .tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:6px 9px;font-size:12px;white-space:nowrap;z-index:3}
 .tip .t{color:var(--muted)}
@@ -312,6 +324,14 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font
         <div class="kpi" id="k-meta-box" hidden><span>Meta del año</span><b id="k-meta">—</b><small id="k-meta-n">—</small></div>
         <div class="kpi"><span id="l-fac">Facturas</span><b id="k-fac">—</b><small>documentos tipo F</small></div>
         <div class="kpi"><span id="l-neto">Neto</span><b id="k-neto">—</b><small>millones de pesos (MM$)</small></div>
+      </div>
+      <div class="card" id="av-card">
+        <div class="av-head"><div><h2>Avance de cobertura y gestiones</h2><p class="note" id="av-note">—</p></div>
+          <label class="f"><span>Mes</span><select class="sel" id="av-mes"></select></label></div>
+        <div class="av-grid">
+          <div class="av-box"><h3>Cobertura (ventas con factura)</h3><div class="av-pie" id="av-cob"></div><p class="note" id="av-cob-p">—</p></div>
+          <div class="av-box"><h3>Gestiones</h3><div class="av-pie" id="av-ges"></div><p class="note" id="av-ges-p">—</p></div>
+        </div>
       </div>
       <div class="grid2">
         <div class="card"><h2>Cobertura por vendedor</h2><p class="note" id="cov-note">—</p><div class="bars" id="cov"></div></div>
@@ -997,7 +1017,7 @@ function armarPaquetes(raw,nv){
     const rows=V.rows.filter((r)=>VN(r[0])===vend);const C=new Set(ownC);for(const r of rows)C.add(res(r[1],r[2]));
     const otros=[],vis=new Set();for(const r of R)if(C.has(r[1])&&!ownC.has(r[1])&&!vis.has(r[1])){vis.add(r[1]);otros.push(['__OTRO__',...r.slice(1)]);}
     const inC=(c,rut)=>C.has(res(c,rut));const alta={};const A=raw.cartera.alta||{};for(const c of ownC)if(A[c])alta[c]=A[c];
-    out[vkey(vend)]={vend,
+    out[vkey(vend)]={vend,gvk:[...vends].map(vkey),
       cartera:{nombre:raw.cartera.nombre,cargado:raw.cartera.cargado,nuevos:null,alta,rows:[...own,...otros]},
       ventas:{nombre:V.nombre,cargado:V.cargado,corte:V.corte,rango:[mn,mx],rows,prods:V.prods,cp:(V.cp||[]).filter((x)=>inC(x[0],x[1])),rt:(V.rt||[]).filter((x)=>VN(x[0])===vend),rd:V.rd?V.rd.filter((x)=>VN(x[3])===vend):undefined,
         rp:(V.rp||[]).filter((x)=>x.length===6&&VN(x[0])===vend),vp:V.vp?(V.vp).filter((x)=>VN(x[3])===vend):undefined,ld:V.ld?V.ld.filter((x)=>inC(x[0],x[1])):undefined,
@@ -1044,7 +1064,7 @@ function escucharVend(){
   let pend=new Set(vks),primero=true;
   return new Promise((resolve)=>{const listo=()=>{if(primero&&!pend.size){primero=false;resolve();}};
     const rehacer=(aviso)=>{const bs=vks.map((k)=>S.paq[k]).filter(Boolean);const u=unirPaquetes(bs);
-      if(!u){S.raw=null;S.M=null;S.nv=null;return;}S.raw=u.raw;S.M=combinar(u.raw.cartera,u.raw.ventas);S.nv=u.nv;S.nvVer=u.nv?'v':null;if(aviso)toast('Datos actualizados: ventas al '+fdate(u.raw.ventas.corte)+'.');};
+      if(!u){S.raw=null;S.M=null;S.nv=null;return;}S.gvkAll=[...new Set(bs.flatMap((b)=>b.gvk||[]))];S.raw=u.raw;S.M=combinar(u.raw.cartera,u.raw.ventas);S.nv=u.nv;S.nvVer=u.nv?'v':null;if(aviso)toast('Datos actualizados: ventas al '+fdate(u.raw.ventas.corte)+'.');};
     for(const vk of vks){S.unsubV.push(db.collection(COL_V).doc(vk).onSnapshot(async(d)=>{
       try{if(d.exists){const m=d.data();if(m.version!==S.paqVer[vk]){busy(true,'Descargando tus datos…');S.paq[vk]=await bajarPaquete(vk,m);S.paqVer[vk]=m.version;busy(false);if(!pend.has(vk))rehacer(true);}}
         else{delete S.paq[vk];}}catch(e){busy(false);toast(errAuth(e));}
@@ -1258,6 +1278,7 @@ function render(){
     $('mes-title').textContent=met==='neto'?'Neto por mes':'Facturas por mes';
     $('mes-note').textContent=(met==='neto'?'Millones de pesos':'Número de facturas')+' · '+anio+' destacado · '+nomG;
     chartMes(M.months.slice(0,N),met==='neto'?Array.from(ns,(x)=>x/1e6):Array.from(fs),fs,ns,anio);
+    renderAvance(G,anio,ultimoMes,nomG);gSync(false);
   }
   if(S.tab==='clientes'){
     const pre=met==='neto'?'n':'f';
@@ -1880,23 +1901,80 @@ $('cmp-export').addEventListener('click',()=>{if(sinXLSX()||!S.lastCmp)return;co
   const fv=(r,nm)=>({'Vendedor':nm||r.v,['Clientes con compra '+L.P]:r.cP,['Clientes con compra '+L.Y]:r.cY,['Facturas '+L.P]:r.fP,['Facturas '+L.Y]:r.fY,['Neto '+L.P]:Math.round(r.nP),['Neto '+L.Y]:Math.round(r.nY),'Variación neto':Math.round(r.dn),'Variación %':r.pc==null?'':(r.pc)*100});
   libroXLSX([['Por vendedor',[...L.filas.map((r)=>fv(r)),fv(L.tot,'TOTAL')],[28,12,12,10,10,16,16,16,10]],['Clientes',L.cl.map((a)=>({'Cliente':a.nom,'Código':a.cod,'Vendedor':a.ven,['Neto '+L.P]:Math.round(a.nP),['Neto '+L.Y]:Math.round(a.nY),'Variación neto':Math.round(a.dn),'Variación %':a.pc==null?'':(a.pc)*100})),[45,12,28,16,16,16,10]]],'Comparativo_'+L.Y+'_vs_'+L.P+'.xlsx');});
 
+/* ---------- Resumen: tortas de avance (cobertura y gestiones) ---------- */
+const AV_REC=0.75; // recurrente: compró (o tuvo gestión) en al menos 3 de cada 4 meses del período
+$('av-mes').addEventListener('change',(e)=>{S.avMes=e.target.value;render();});
+function pieAvance(box,slices,total){
+  const NS='http://www.w3.org/2000/svg';const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','-1 -1 2 2');svg.setAttribute('role','img');
+  svg.setAttribute('aria-label',slices.map((x)=>x.lab+' '+(total?pf.format(x.n/total):'0%')).join(', '));
+  const mk=(t,a,tt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(tt){const ti=document.createElementNS(NS,'title');ti.textContent=tt;e.append(ti);}svg.append(e);return e;};
+  const vis=slices.filter((x)=>x.n>0);
+  if(!total)mk('circle',{cx:0,cy:0,r:1,fill:'var(--bar-muted)'},'Sin clientes');
+  else if(vis.length===1)mk('circle',{cx:0,cy:0,r:1,fill:vis[0].c},vis[0].lab+': 100%');
+  else{let a=-Math.PI/2;for(const x of vis){const b=a+2*Math.PI*x.n/total;const p=(t)=>(Math.cos(t)).toFixed(4)+' '+(Math.sin(t)).toFixed(4);
+    mk('path',{d:'M0 0 L'+p(a)+' A1 1 0 '+(b-a>Math.PI?1:0)+' 1 '+p(b)+' Z',fill:x.c},x.lab+': '+nf.format(x.n)+' ('+pf.format(x.n/total)+')');a=b;}}
+  box.replaceChildren(svg,el('div',{class:'av-leg'},...slices.map((x)=>{const i=el('i');i.style.background=x.c;
+    return el('div',null,i,el('span',null,x.lab+' ',el('small',{text:x.d||''})),el('b',{text:(total?pf.format(x.n/total):'—')+' · '+nf.format(x.n)}));})));
+}
+function renderAvance(Gp,anio,ultimoMes,nomG){
+  const M=S.M,hoyM=hoyISO().slice(0,7);
+  // meses del año con ventas cargadas y meses del año con gestiones posibles (desde la primera gestión registrada)
+  const viv=gVivas().filter(gScope);const g1=viv.reduce((m,x)=>x.fecha&&x.fecha<m?x.fecha:m,'9999').slice(0,7);
+  const mV=M.months.filter((m)=>m.startsWith(anio)&&m<=ultimoMes);
+  const mG=[];for(let i=1;i<=12;i++){const m=anio+'-'+String(i).padStart(2,'0');if(m>=g1&&m<=hoyM)mG.push(m);}
+  const todos=[...new Set([...mV,...mG])].sort();
+  const sel=S.avMes&&todos.includes(S.avMes)?S.avMes:'acum';
+  $('av-mes').replaceChildren(new Option('Acumulado '+anio,'acum'),...todos.map((m)=>new Option(MES[+m.slice(5)-1]+' '+anio,m)));$('av-mes').value=sel;
+  // cartera del filtro: cliente → meses con factura y meses con gestión (del vendedor de esa cartera)
+  const gm=new Map();for(const x of viv){if(!x.fecha)continue;const k=x.cod+'|'+x.vend;if(!gm.has(k))gm.set(k,new Set());gm.get(k).add(x.fecha.slice(0,7));}
+  const mi=new Map(M.months.map((m,i)=>[m,i]));const cli=new Map();
+  for(const p of Gp){if(!p.inc)continue;let c=cli.get(p.c.cod);if(!c){c={v:new Set(),g:new Set()};cli.set(p.c.cod,c);}
+    for(const m of mV)if(p.f[mi.get(m)]>0)c.v.add(m);const gs=gm.get(p.c.cod+'|'+p.v);if(gs)for(const m of mG)if(gs.has(m))c.g.add(m);}
+  const tot=cli.size,OK='var(--ok)',WA='var(--warn)',BA='var(--bad)';
+  const armar=(meses,campo,palabra,sinTxt)=>{
+    if(sel!=='acum'){const con=meses.includes(sel)?[...cli.values()].filter((c)=>c[campo].has(sel)).length:0;
+      return{sl:[{lab:'Con '+palabra,n:con,c:OK},{lab:sinTxt,n:tot-con,c:BA}],txt:meses.includes(sel)?'':'Sin datos para este mes.'};}
+    const N=meses.length;if(!N)return{sl:[{lab:'Con '+palabra,n:0,c:OK},{lab:sinTxt,n:tot,c:BA}],txt:'Sin datos en '+anio+'.'};
+    const lim=Math.max(1,Math.ceil(AV_REC*N));let r=0,o=0;for(const c of cli.values()){const k=c[campo].size;if(k>=lim)r++;else if(k>0)o++;}
+    const prom=meses.reduce((a,m)=>a+[...cli.values()].filter((c)=>c[campo].has(m)).length,0)/N/(tot||1);
+    const per=MES[+meses[0].slice(5)-1].toLowerCase()+(N>1?' a '+MES[+meses[N-1].slice(5)-1].toLowerCase():'')+' '+anio;
+    const sl=N===1?[{lab:'Con '+palabra,n:r,c:OK},{lab:sinTxt,n:tot-r,c:BA}]:[{lab:'Recurrente',d:lim===N?'los '+N+' meses':lim+' o más de '+N+' meses',n:r,c:OK},{lab:'Ocasional',d:lim-1===1?'1 mes':'1 a '+(lim-1)+' meses',n:o,c:WA},{lab:sinTxt,d:'ningún mes',n:tot-r-o,c:BA}];
+    return{sl,txt:'Período '+per+' ('+N+(N===1?' mes':' meses')+'). Promedio mensual: '+pf.format(prom)+' de los clientes.'};};
+  const a=armar(mV,'v','venta','Sin venta'),b=armar(mG,'g','gestión','Sin gestión');
+  pieAvance($('av-cob'),a.sl,tot);pieAvance($('av-ges'),b.sl,tot);$('av-cob-p').textContent=a.txt;$('av-ges-p').textContent=b.txt||'';
+  $('av-note').textContent=nf.format(tot)+' clientes en la cartera de '+nomG+(sel==='acum'?'. Recurrente: compró o tuvo gestión en al menos 3 de cada 4 meses del período.':' · '+MES[+sel.slice(5)-1]+' '+anio+'.');
+}
+
 /* ---------- gestiones ---------- */
 const TIPOS_G=['Llamada','Visita','WhatsApp','Correo','Cotización enviada','Otro'];
 const RES_G=['Interesado, va a comprar','Pidió cotización','Generó pedido o NV','Sin interés por ahora','No contesta','Compra a la competencia','Cliente cerrado o sin actividad','Otro'];
-const G={items:new Map(),last:{},sync:0,reset(){this.items=new Map();this.last={};this.sync=0;}};
+const G={items:new Map(),last:{},lastR:{},sync:0,syncR:0,reset(){this.items=new Map();this.last={};this.lastR={};this.sync=0;this.syncR=0;}};
+// clientes retail: el Kam Retail ve las gestiones que cualquier vendedor haga sobre ellos y sus socios
+const RET_COD=['96726970','96692790','76877093','80565900'];const RET_SET=new Set(RET_COD);
+const esKam=()=>!!S.user&&S.user.rol==='kam';
+const gGuardar=()=>IDB.put(gKey(),{items:[...G.items.values()],last:G.last,lastR:G.lastR});
 const gKey=()=>'gest_'+(S.user?S.user.uid:'');
-async function gCargar(){const c=await IDB.get(gKey());if(c&&c.items){for(const x of c.items)G.items.set(x.vk+'/'+x.id,x);G.last=c.last||{};}if(S.tab==='gest'||S.tab==='riesgo')render();}
+async function gCargar(){const c=await IDB.get(gKey());if(c&&c.items){for(const x of c.items)G.items.set(x.vk+'/'+x.id,x);G.last=c.last||{};G.lastR=c.lastR||{};}if(S.tab==='gest'||S.tab==='riesgo'||S.tab==='resumen')render();}
 const gVks=()=>esV(S.user.rol)?[...new Set(S.user.vk&&S.user.vk.length?S.user.vk:(S.user.vend||[]).map(vkey))]:[...new Set((S.M?S.M.vendors:[]).map(vkey))];
 async function gSync(force){
   if(!S.user||(!force&&Date.now()-G.sync<120000))return;G.sync=Date.now();const vks=gVks();let n=0;
   await Promise.all(vks.map(async(vk)=>{try{const desde=(G.last[vk]||0)-864e5;const q=await db.collection(COL_G).doc(vk).collection('items').where('ts','>',desde).get();
     for(const d of q.docs){const x={...d.data(),id:d.id,vk};G.items.set(vk+'/'+d.id,x);if(x.ts>(G.last[vk]||0))G.last[vk]=x.ts;n++;}}catch(e){}}));
-  IDB.put(gKey(),{items:[...G.items.values()],last:G.last});
-  if(S.user&&(S.tab==='gest'||S.tab==='riesgo'||S.tab==='retail'))render();if(!$('ficha').hidden)fichaGest();return n;}
+  n+=await gSyncRet(force,new Set(vks));
+  gGuardar();
+  if(S.user&&(S.tab==='gest'||S.tab==='riesgo'||S.tab==='retail'||S.tab==='resumen'))render();if(!$('ficha').hidden)fichaGest();return n;}
+// Kam Retail: gestiones de otros vendedores sobre los clientes retail (cada 5 minutos)
+async function gSyncRet(force,own){
+  if(!esKam()||!(S.gvkAll&&S.gvkAll.length))return 0;if(!force&&Date.now()-G.syncR<300000)return 0;G.syncR=Date.now();let n=0;
+  await Promise.all(S.gvkAll.filter((vk)=>!own.has(vk)).map(async(vk)=>{const col=db.collection(COL_G).doc(vk).collection('items');let q;
+    try{q=await col.where('cod','in',RET_COD).where('ts','>',(G.lastR[vk]||0)-864e5).get();}
+    catch(e){try{q=await col.where('cod','in',RET_COD).get();}catch(e2){return;}}
+    for(const d of q.docs){const x={...d.data(),id:d.id,vk};G.items.set(vk+'/'+d.id,x);if(x.ts>(G.lastR[vk]||0))G.lastR[vk]=x.ts;n++;}}));
+  return n;}
 const gVivas=()=>[...G.items.values()].filter((x)=>!x.borrada);
 const gOrden=(a,b)=>b.fecha.localeCompare(a.fecha)||b.ts-a.ts;
 function ultimasGest(){const m=new Map();for(const x of gVivas()){const p=m.get(x.cod);if(!p||gOrden(x,p)<0)m.set(x.cod,x);}return m;}
-const gScope=(x)=>{const sc=alcance();return !sc||sc.has(x.vend)||(S.user.vk||[]).includes(x.vk);};
+const gScope=(x)=>{const sc=alcance();return !sc||sc.has(x.vend)||(S.user.vk||[]).includes(x.vk)||(esKam()&&RET_SET.has(String(x.cod)));};
 ['g-tipo','g-resu','g-desde','g-hasta','g-ven'].forEach((id)=>$(id).addEventListener('change',(e)=>{S.gf[id]=e.target.value;render();}));
 {let tm;$('g-q').addEventListener('input',(e)=>{clearTimeout(tm);tm=setTimeout(()=>{S.gf.q=e.target.value;render();},200);});}
 S.gf={'g-tipo':'Todos','g-resu':'Todos','g-desde':'','g-hasta':'','g-ven':'Todos',q:''};
@@ -2012,7 +2090,7 @@ function fichaGest(){const cod=S.fichaCod;if(!cod)return;
       el('div',null,el('b',{text:x.resultado}),x.nota?' — '+x.nota:''),x.prox?el('div',{class:'hint',text:'Próximo contacto: '+fdate(x.prox)}):null);
     if(x.autor===S.user.uid||S.user.rol==='admin'){const b=el('button',{type:'button',class:'btn danger sm',text:'Eliminar'});b.style.marginTop='6px';
       b.addEventListener('click',async()=>{if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='¿Eliminar? Confirmar';setTimeout(()=>{b.dataset.c='';b.textContent='Eliminar';},4000);return;}
-        try{const ts=Date.now();await db.collection(COL_G).doc(x.vk).collection('items').doc(x.id).update({borrada:true,ts});x.borrada=true;x.ts=ts;IDB.put(gKey(),{items:[...G.items.values()],last:G.last});fichaGest();if(S.tab==='gest'||S.tab==='riesgo')render();toast('Gestión eliminada.');}catch(e){toast(errAuth(e));}});box.append(b);}
+        try{const ts=Date.now();await db.collection(COL_G).doc(x.vk).collection('items').doc(x.id).update({borrada:true,ts});x.borrada=true;x.ts=ts;gGuardar();fichaGest();if(S.tab==='gest'||S.tab==='riesgo')render();toast('Gestión eliminada.');}catch(e){toast(errAuth(e));}});box.append(b);}
     return box;}),...(xs.length?[]:[el('p',{class:'note',text:'Todavía no hay gestiones registradas para este cliente.'})]));}
 const telNorm=(s)=>String(s||'').replace(/[^\d+]/g,'');
 const conTxt=(x)=>x&&x.cnom?x.cnom+(x.ctel?' · '+x.ctel:'')+(x.cmail?' · '+x.cmail:''):'';
@@ -2049,7 +2127,7 @@ $('gf-save').addEventListener('click',async()=>{const c=S.M.clients.get(S.fichaC
   const vk=vkey(vend);const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
   const doc={cod:c.cod,cli:c.nom,...(S.gSocio?{so:S.gSocio.so}:{}),vend,vk,autor:S.user.uid,autorNom:S.user.nombre||S.user.u,ts:Date.now(),fecha,tipo,resultado,nota,prox:prox||'',cnom,ctel,cmail};
   const b=$('gf-save');b.disabled=true;
-  try{await db.collection(COL_G).doc(vk).collection('items').doc(id).set(doc);G.items.set(vk+'/'+id,{...doc,id});IDB.put(gKey(),{items:[...G.items.values()],last:G.last});
+  try{await db.collection(COL_G).doc(vk).collection('items').doc(id).set(doc);G.items.set(vk+'/'+id,{...doc,id});gGuardar();
     $('fi-gform').hidden=true;$('fi-gnew').hidden=false;S.gSocio=null;$('gf-socio').hidden=true;fichaGest();toast('Gestión guardada.');avisoNtfy(doc);if(S.tab==='gest'||S.tab==='riesgo'||S.tab==='retail')render();}
   catch(e){err.textContent=errAuth(e);}finally{b.disabled=false;}});
 
@@ -2058,6 +2136,7 @@ const TUT={
   resumen:{sec:'Resumen',intro:'La foto general de la cartera: cuántos clientes tienes, cuántos compraron en el año y cuánto se vendió.',pasos:[
     'Arriba eliges el vendedor, el año y si quieres ver número de facturas o neto en pesos. Los filtros de estado del cliente y condición de pago achican la cartera que se mide.',
     'Las tarjetas muestran: clientes en cartera, cuántos tienen al menos una factura en el año, cuántos no, la cobertura (con facturas ÷ en cartera), los que dejaron de comprar, los clientes en riesgo y, si el administrador cargó metas, el avance contra la meta.',
+    'Las tortas de "Avance de cobertura y gestiones" muestran qué parte de la cartera tuvo venta con factura y qué parte tuvo gestiones. Usan el vendedor y el año de arriba; en "Mes" eliges un mes o el acumulado del año. En el acumulado, "Recurrente" es el cliente que compró (o tuvo gestión) en al menos 3 de cada 4 meses, "Ocasional" el que lo hizo menos veces y abajo se ve el promedio mensual.',
     'El gráfico de barras "Cobertura por vendedor" ordena a los vendedores de mayor a menor cobertura. Toca un vendedor para filtrar toda la sección por él.',
     'El gráfico mensual muestra las facturas o el neto de cada mes; el año elegido va destacado. Pasa el dedo o el mouse sobre una barra para ver el detalle.'],
     tip:'"Dejaron de comprar" son clientes que compraron en los dos años anteriores y en este no tienen ninguna factura. "Clientes en riesgo" son los que todavía compran, pero llevan el doble de su frecuencia habitual sin hacerlo.'},
