@@ -117,6 +117,8 @@ button,input,select{font:inherit;color:inherit}
 .bar .vl{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .bar .vl b{color:var(--fg)}
 .chart{position:relative;min-height:230px}
+.kpi .k-cobg{display:block;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);color:var(--ink)}
+.kpi .k-cobg b{font-size:15px;font-weight:700}
 .av-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between}
 .av-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:var(--gap)}
 .av-box{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -320,7 +322,7 @@ table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font
         <div class="kpi"><span>Clientes en cartera</span><b id="k-cli">—</b><small id="k-scope">—</small></div>
         <div class="kpi"><span id="l-con">Con facturas</span><b id="k-con">—</b><small>al menos una factura en el año</small></div>
         <div class="kpi bad"><span id="l-sin">Sin facturas</span><b id="k-sin">—</b><small>clientes de cartera sin ventas</small></div>
-        <div class="kpi"><span>Cobertura de cartera</span><b id="k-cob">—</b><small>con facturas ÷ en cartera</small></div>
+        <div class="kpi"><span>Cobertura de cartera</span><b id="k-cob">—</b><small>con facturas ÷ en cartera</small><small class="k-cobg" id="k-cobg" title="Clientes de la cartera con al menos una gestión en el año ÷ clientes en cartera">—</small></div>
         <div class="kpi warn"><span>Dejaron de comprar</span><b id="k-per">—</b><small id="k-per-n">—</small></div>
         <div class="kpi warn"><span>Clientes en riesgo</span><b id="k-rie">—</b><small>llevan el doble de su frecuencia sin comprar</small></div>
         <div class="kpi" id="k-meta-box" hidden><span>Meta del año</span><b id="k-meta">—</b><small id="k-meta-n">—</small></div>
@@ -1961,6 +1963,8 @@ function renderAvance(Gp,anio,ultimoMes,nomG){
     const per=MES[+meses[0].slice(5)-1].toLowerCase()+(N>1?' a '+MES[+meses[N-1].slice(5)-1].toLowerCase():'')+' '+anio;
     const sl=N===1?[{lab:'Con '+palabra,n:r,c:OK},{lab:sinTxt,n:tot-r,c:BA}]:[{lab:'Recurrente',d:lim===N?'los '+N+' meses':lim+' o más de '+N+' meses',n:r,c:OK},{lab:'Ocasional',d:lim-1===1?'1 mes':'1 a '+(lim-1)+' meses',n:o,c:WA},{lab:sinTxt,d:'ningún mes',n:tot-r-o,c:BA}];
     return{sl,txt:'Período '+per+' ('+N+(N===1?' mes':' meses')+'). Promedio mensual: '+pf.format(prom)+' de los clientes.'};};
+  {const ng=[...cli.values()].filter((c)=>c.g.size>0).length;
+   $('k-cobg').replaceChildren('Cobertura de gestiones: ',el('b',{text:tot?pf.format(ng/tot):'—'}),' ('+nf.format(ng)+' de '+nf.format(tot)+(mG.length?', desde '+MES[+mG[0].slice(5)-1].toLowerCase()+')':')'));}
   const a=armar(mV,'v','venta','Sin venta'),b=armar(mG,'g','gestión','Sin gestión');
   pieAvance($('av-cob'),a.sl,tot);pieAvance($('av-ges'),b.sl,tot);$('av-cob-p').textContent=a.txt;$('av-ges-p').textContent=b.txt||'';
   $('av-note').textContent=nf.format(tot)+' clientes en la cartera de '+nomG+(sel==='acum'?'. Recurrente: compró o tuvo gestión en al menos 3 de cada 4 meses del período.':' · '+MES[+sel.slice(5)-1]+' '+anio+'.');
