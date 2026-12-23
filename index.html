@@ -118,7 +118,7 @@ button,input,select{font:inherit;color:inherit}
 .bar .vl b{color:var(--fg)}
 .chart{position:relative;min-height:230px}
 .kpi .k-cobg{display:block;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);color:var(--ink)}
-.kpi .k-cobg b{font-size:15px;font-weight:700}
+.kpi .k-cobg b{display:block;font-size:26px;color:var(--ok);margin:2px 0}
 .av-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between}
 .av-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:var(--gap)}
 .av-box{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -1964,7 +1964,7 @@ function renderAvance(Gp,anio,ultimoMes,nomG){
     const sl=N===1?[{lab:'Con '+palabra,n:r,c:OK},{lab:sinTxt,n:tot-r,c:BA}]:[{lab:'Recurrente',d:lim===N?'los '+N+' meses':lim+' o más de '+N+' meses',n:r,c:OK},{lab:'Ocasional',d:lim-1===1?'1 mes':'1 a '+(lim-1)+' meses',n:o,c:WA},{lab:sinTxt,d:'ningún mes',n:tot-r-o,c:BA}];
     return{sl,txt:'Período '+per+' ('+N+(N===1?' mes':' meses')+'). Promedio mensual: '+pf.format(prom)+' de los clientes.'};};
   {const ng=[...cli.values()].filter((c)=>c.g.size>0).length;
-   $('k-cobg').replaceChildren('Cobertura de gestiones: ',el('b',{text:tot?pf.format(ng/tot):'—'}),' ('+nf.format(ng)+' de '+nf.format(tot)+(mG.length?', desde '+MES[+mG[0].slice(5)-1].toLowerCase()+')':')'));}
+   $('k-cobg').replaceChildren('Cobertura de gestiones',el('b',{text:tot?pf.format(ng/tot):'—'}),'(' +nf.format(ng)+' de '+nf.format(tot)+(mG.length?', desde '+MES[+mG[0].slice(5)-1].toLowerCase()+')':')'));}
   const a=armar(mV,'v','venta','Sin venta'),b=armar(mG,'g','gestión','Sin gestión');
   pieAvance($('av-cob'),a.sl,tot);pieAvance($('av-ges'),b.sl,tot);$('av-cob-p').textContent=a.txt;$('av-ges-p').textContent=b.txt||'';
   $('av-note').textContent=nf.format(tot)+' clientes en la cartera de '+nomG+(sel==='acum'?'. Recurrente: compró o tuvo gestión en al menos 3 de cada 4 meses del período.':' · '+MES[+sel.slice(5)-1]+' '+anio+'.');
